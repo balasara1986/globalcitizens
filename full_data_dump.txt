@@ -1,0 +1,78 @@
+
+-- Database Schema for EduStream Learning Application (PostgreSQL / Neon)
+
+-- Enable UUID extension if not already enabled
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- Clean up existing tables to ensure a full refresh
+DROP TABLE IF EXISTS user_progress;
+DROP TABLE IF EXISTS tutorials;
+DROP TABLE IF EXISTS videos;
+DROP TABLE IF EXISTS users;
+
+-- 1. Users Table
+-- Stores user account information and membership status
+CREATE TABLE IF NOT EXISTS users (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name TEXT NOT NULL,
+    email TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL, -- Storing hashed passwords in production
+    is_member BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 2. Videos Table 
+-- Stores the list of videos for the "Latest Video" page
+CREATE TABLE IF NOT EXISTS videos (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    title TEXT NOT NULL,
+    description TEXT,
+    url TEXT NOT NULL, -- Reverted to URL for better data management
+    published_date DATE NOT NULL,
+    topic TEXT NOT NULL
+);
+
+-- 3. Tutorials Table
+-- Stores content for the "Tutorials" page
+CREATE TABLE IF NOT EXISTS tutorials (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    title TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    difficulty TEXT CHECK (difficulty IN ('Beginner', 'Intermediate', 'Advanced')),
+    duration TEXT NOT NULL, -- Stored as string (e.g. "4h 30m")
+    thumbnail_url TEXT NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 4. User Progress Table (Optional)
+-- Tracks member progress through tutorials (for the Members dashboard)
+CREATE TABLE IF NOT EXISTS user_progress (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+    tutorial_id UUID REFERENCES tutorials(id) ON DELETE CASCADE,
+    progress_percentage INTEGER DEFAULT 0 CHECK (progress_percentage BETWEEN 0 AND 100),
+    last_accessed TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, tutorial_id)
+);
+
+-- ==========================================
+-- SEED DATA (Matches mock data in services/db.ts)
+-- ==========================================
+
+-- Insert Videos
+-- Note: Replaced the previous restricted video with a working FreeCodeCamp video to avoid "Error 153"
+INSERT INTO videos (title, description, url, published_date, topic) VALUES
+('Learn JavaScript - Full Course for Beginners', 'This complete 134-part JavaScript course for beginners will teach you everything you need to know to get started with JavaScript.', 'https://www.youtube.com/watch?v=PkZNo7MFNFg', '2025-10-20', 'Programming');
+
+-- Insert Tutorials
+INSERT INTO tutorials (title, topic, difficulty, duration, thumbnail_url) VALUES
+('Python for Data Science', 'Programming', 'Intermediate', '4h 30m', 'https://picsum.photos/400/250?random=1'),
+('Linear Algebra Fundamentals', 'Mathematics', 'Advanced', '6h 15m', 'https://picsum.photos/400/250?random=2'),
+('UI/UX Design Principles', 'Design', 'Beginner', '2h 45m', 'https://picsum.photos/400/250?random=3'),
+('Organic Chemistry Basics', 'Science', 'Intermediate', '5h 00m', 'https://picsum.photos/400/250?random=4'),
+('Advanced JavaScript Patterns', 'Programming', 'Advanced', '3h 20m', 'https://picsum.photos/400/250?random=5'),
+('Introduction to Figma', 'Design', 'Beginner', '1h 30m', 'https://picsum.photos/400/250?random=6');
+
+-- Insert Sample User
+INSERT INTO users (name, email, password_hash, is_member) VALUES
+('Demo User', 'demo@edustream.com', '$2a$12$R9h/cIPz0gi.URNNXRFXjOios9lnpSHk62A0.nJh5.7.1...etc', TRUE);
